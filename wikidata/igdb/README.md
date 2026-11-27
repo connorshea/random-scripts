@@ -125,3 +125,43 @@ Q10840122	P400	Q1406	S248	Q337535	S1733	"1657240"	S813	+2026-11-15T00:00:00Z/11
 ```
 
 An item with several Steam IDs gets the platforms of all of them, and each statement is referenced with every Steam ID that lists that platform.
+
+## New game candidates
+
+`new_games_candidates.rb` lists released games that are on Steam and IGDB but not on Wikidata, most-reviewed on Steam first, as candidates for new items. Nothing is edited.
+
+### Steps
+
+Run these from this folder.
+
+1. `ruby igdb_dumper.rb`, as above, if `igdb_games.json` isn't recent enough.
+
+2. Pull every IGDB and Steam ID on Wikidata, of any rank and on any item, from the Wikimedia Foundation's QLever server:
+
+   ```sh
+   curl -sS --compressed https://query-next.wikidata.org/sparql -H 'Accept: text/tab-separated-values' \
+     --data-urlencode "query@wd-new-games-ids.rq" -o data/wd-new-games-ids.tsv
+   ```
+
+3. `ruby new_games_candidates.rb data/wd-new-games-ids.tsv` runs the IGDB and Wikidata checks and writes the candidates' Steam app IDs that aren't cached to `data/new-games-steam-ids-to-check.txt`.
+
+4. `ruby steam_store_details_fetch.rb` fetches each of those apps' type, release information, review summary, developers and publishers into `data/steam_store_details.jsonl`, from `IStoreBrowseService/GetItems`, 100 apps per request. `STEAM_API_KEY` is sent if it's set, but isn't required. Delete the cache to refresh review counts.
+
+5. Run step 3 again. It writes:
+
+   - `data/new-games-candidates.tsv`: the candidates, with Steam's review count, percent positive, name, release date, developers and publishers, and links to Steam and IGDB. `name_match` is `no` when Steam's name doesn't match IGDB's, and `early_access` is `yes` for early access games.
+   - `data/new-games-skipped.tsv`: games that passed the IGDB and Wikidata checks but not the Steam ones, and why.
+
+   `--min-reviews N` changes the minimum number of Steam reviews (default 200).
+
+### Rules
+
+An IGDB game is a candidate only when:
+
+- it's a main game with a first release date that has passed, and its IGDB status isn't alpha, beta, cancelled or rumored
+- it links to exactly one Steam app, and no other IGDB game links to that app
+- no Wikidata item has its IGDB ID or the Steam app ID, of any rank
+- Steam returns the app, it's visible, and its type is game, not DLC, a demo, software, etc.
+- it isn't "coming soon" on Steam, and its first Steam release date, including early access, has passed
+- it has at least 200 Steam reviews, as a stand-in for notability
+- its Steam name only has Latin letters, so names in Chinese, Japanese, Korean, Cyrillic, etc. are left out

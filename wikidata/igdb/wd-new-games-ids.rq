@@ -1,0 +1,10 @@
+# Every IGDB game ID (P5794) and Steam application ID (P1733) on Wikidata,
+# of any rank and on any item (not just video games), so a game counts as
+# already on Wikidata if any item has either ID.
+PREFIX p: <http://www.wikidata.org/prop/>
+PREFIX ps: <http://www.wikidata.org/prop/statement/>
+SELECT ?item ?igdb ?steam WHERE {
+  { ?item p:P5794 ?st . ?st ps:P5794 ?igdb . }
+  UNION
+  { ?item p:P1733 ?st . ?st ps:P1733 ?steam . }
+}
