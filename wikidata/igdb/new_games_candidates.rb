@@ -31,7 +31,8 @@
 # - it isn't "coming soon", and its Steam release date has passed,
 # - it has at least --min-reviews reviews (default 200), as a stand-in for
 #   notability. Early access games are kept, and flagged.
-# - its Steam name only has Latin letters (see latin_name?).
+# - its Steam name only has Latin letters (see latin_name?),
+# - neither its Steam nor its IGDB name has the word "beta" or "playtest".
 #
 # Writes to out-dir (default: data/):
 # - new-games-candidates.tsv: the candidates, most Steam reviews first.
@@ -64,6 +65,9 @@ UNRELEASED_STATUSES = {
   7 => 'rumored'
 }.freeze
 EARLY_ACCESS_STATUS = 4
+
+# Steam apps for test builds, e.g. "The SKIES - BETA" or "Foo Playtest".
+TEST_BUILD_NAME = /\b(?:beta|playtest)\b/i
 
 STEAM_TYPES = {
   0 => 'game', 1 => 'demo', 2 => 'mod', 3 => 'movie', 4 => 'DLC', 5 => 'guide',
@@ -175,6 +179,7 @@ File.write(File.join(out_dir, 'new-games-steam-ids-to-check.txt'), unfetched.map
 columns = %w[
   steam_reviews percent_positive steam_id steam_name igdb_id igdb_name name_match
   steam_release_date early_access developers publishers steam_url igdb_url
+  igdb_numeric_id igdb_release_date
 ]
 rows = []
 skipped = []
@@ -205,6 +210,8 @@ candidates.each do |game|
              "fewer than #{min_reviews} Steam reviews"
            elsif !latin_name?(app['name'])
              'Steam name is not in the Latin alphabet'
+           elsif [app['name'], game['name']].any? { |name| name.to_s.match?(TEST_BUILD_NAME) }
+             'name says beta or playtest'
            end
   steam_counts[reason || 'candidate'] += 1
 
@@ -226,7 +233,9 @@ candidates.each do |game|
     app['developers'].to_a.join('; '),
     app['publishers'].to_a.join('; '),
     "https://store.steampowered.com/app/#{id}/",
-    "https://www.igdb.com/games/#{game['slug']}"
+    "https://www.igdb.com/games/#{game['slug']}",
+    game['id'],
+    date_from_unix(game['first_release_date'])
   ]
 end
 

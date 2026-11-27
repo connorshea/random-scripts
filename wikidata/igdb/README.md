@@ -165,3 +165,28 @@ An IGDB game is a candidate only when:
 - it isn't "coming soon" on Steam, and its first Steam release date, including early access, has passed
 - it has at least 200 Steam reviews, as a stand-in for notability
 - its Steam name only has Latin letters, so names in Chinese, Japanese, Korean, Cyrillic, etc. are left out
+- neither its Steam nor its IGDB name has the word "beta" or "playtest"
+
+### Creating the items
+
+`create_new_games.rb` creates an item for each row of `data/new-games-candidates.tsv`, so delete the rows you don't want first. It logs in with `WIKIDATA_USERNAME` and `WIKIDATA_PASSWORD`.
+
+First download every IGDB and Steam ID on Wikidata again (step 2 above), and the en and `mul` labels and aliases of every video game, so both include items created since the last run:
+
+```sh
+curl -sS --compressed https://query-next.wikidata.org/sparql -H 'Accept: text/tab-separated-values' \
+  --data-urlencode "query@wd-new-games-ids.rq" -o data/wd-new-games-ids.tsv
+curl -sS --compressed https://query-next.wikidata.org/sparql -H 'Accept: text/tab-separated-values' \
+  --data-urlencode "query@wd-video-game-names.rq" -o data/wd-video-game-names.tsv
+```
+
+Then:
+
+```sh
+ruby create_new_games.rb --dry-run --limit 5   # prints the item JSON, needs no credentials
+WIKIDATA_USERNAME=... WIKIDATA_PASSWORD=... ruby create_new_games.rb --limit 5
+```
+
+Each item gets en and `mul` labels from the IGDB name, the en description "<year> video game" (the earliest of the IGDB and Steam release years), instance of (P31) video game (Q7889), the IGDB game ID (P5794) with the IGDB numeric game ID (P9043) as a qualifier, the Steam application ID (P1733) with platform qualifiers, distributed by (P750) Steam, distribution format (P437) digital distribution (Q269415), and a platform (P400) statement for each platform Steam lists. The IDs are referenced like the IGDB batches above, the platforms like the Steam platform batch, and P750 and P437 with inferred from (P3452) Steam.
+
+It skips games where an item in `data/wd-new-games-ids.tsv` already has the Steam or IGDB ID, or where the IGDB or Steam name matches a video game's label or alias in `data/wd-video-game-names.tsv`, after normalizing both the way the other scripts compare names. A name match may be a different game with the same name, so check the skipped file. Missing Steam platforms are fetched first, and games without any are skipped. Created items go to `data/new-games-created.tsv`, which reruns skip, and skipped games go to `data/new-games-create-skipped.tsv`.

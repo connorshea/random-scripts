@@ -1,0 +1,11 @@
+# English and multilingual labels and aliases of every instance of (P31)
+# video game (Q7889), for create_new_games.rb's duplicate check.
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+SELECT ?item ?name WHERE {
+  ?item wdt:P31 wd:Q7889 ;
+        rdfs:label|skos:altLabel ?name .
+  FILTER(LANG(?name) = "en" || LANG(?name) = "mul")
+}
