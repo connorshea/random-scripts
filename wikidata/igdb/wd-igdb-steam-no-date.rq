@@ -1,0 +1,16 @@
+# Every instance of (P31) video game (Q7889) with an IGDB game ID (P5794) and
+# a Steam application ID (P1733), neither deprecated, and no publication date
+# (P577) statement of any rank. Items with several IDs repeat.
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX p: <http://www.wikidata.org/prop/>
+PREFIX ps: <http://www.wikidata.org/prop/statement/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+SELECT ?item ?igdb ?steam WHERE {
+  ?item wdt:P31 wd:Q7889 .
+  ?item p:P5794 ?igdb_st . ?igdb_st ps:P5794 ?igdb ; wikibase:rank ?igdb_rank .
+  FILTER(?igdb_rank != wikibase:DeprecatedRank)
+  ?item p:P1733 ?steam_st . ?steam_st ps:P1733 ?steam ; wikibase:rank ?steam_rank .
+  FILTER(?steam_rank != wikibase:DeprecatedRank)
+  FILTER NOT EXISTS { ?item p:P577 [] }
+}

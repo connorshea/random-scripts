@@ -213,3 +213,53 @@ awk -F'\t' 'NR==FNR { if (FNR > 1) q["<http://www.wikidata.org/entity/" $3 ">"];
   $1 in q { seen[$1] } END { print length(seen) }' \
   data/new-games-created.tsv data/wd-igdb-store-ids.tsv
 ```
+
+## Publication dates where IGDB and Steam agree
+
+`igdb_steam_release_quickstatements.rb` generates a QuickStatements batch that adds publication date (P577) statements to video games with an IGDB game ID and a Steam application ID but no publication date, when IGDB's first release date and Steam's release date are the same day.
+
+### Steps
+
+Run these from this folder.
+
+1. Pull the items from query-next, so items created recently are included:
+
+   ```sh
+   curl -sS --compressed https://query-next.wikidata.org/sparql -H 'Accept: text/tab-separated-values' \
+     --data-urlencode "query@wd-igdb-steam-no-date.rq" -o data/wd-igdb-steam-no-date.tsv
+   ```
+
+   `wd-igdb-steam-no-date.rq` returns every instance of (P31) video game (Q7889) with a non-deprecated IGDB ID and Steam ID, and no P577 statement of any rank.
+
+2. `ruby igdb_steam_release_quickstatements.rb data/wd-igdb-steam-no-date.tsv` writes `data/release-dates-steam-ids-to-check.txt`, the Steam IDs whose release information hasn't been fetched yet.
+
+3. `ruby steam_release_fetch.rb data/release-dates-steam-ids-to-check.txt` fetches them into `data/steam_release.jsonl`, 100 apps per request. `STEAM_API_KEY` is sent if it's set, but isn't required.
+
+4. Run step 2 again. It writes:
+
+   - `data/igdb-steam-release-dates.qs.tsv`: the batch.
+   - `data/igdb-steam-release-dates-review.tsv`: near misses to check by hand, with both dates.
+   - `data/igdb-steam-release-dates-skipped.tsv`: every other item, and why.
+
+Each statement gets two references, one from each source. They're written as two commands for the same statement, which QuickStatements merges into one statement:
+
+```
+Q142311960	P577	+2026-05-27T00:00:00Z/11	S248	Q20056333	S5794	"tbh-task-bar-hero"	S813	+2026-11-14T00:00:00Z/11
+Q142311960	P577	+2026-05-27T00:00:00Z/11	S248	Q337535	S1733	"3678970"	S813	+2026-11-28T00:00:00Z/11
+```
+
+Games currently in early access on Steam get the qualifier object of statement has role (P3831) early access (Q17042291).
+
+### Rules
+
+An item gets a date only when:
+
+- it has exactly one IGDB ID and one Steam ID
+- the IGDB game is in the dump, has a first release date, and links to that Steam app
+- Steam returns the app, it isn't "coming soon", and it has a release date
+- neither date is in the future
+- Steam has no earlier "original release date", which is a release outside Steam, for example on consoles
+- Steam has no "original Steam release date", which is usually the start of early access for a game that has since left it. These go to the review file, because it's unclear which date is the publication date.
+- IGDB's date is the same day as Steam's, in UTC or in US Pacific time
+
+Steam stores the release as a timestamp, which can fall on different days in different time zones. IGDB's dates agree with Steam's UTC day for some games and its Pacific day for others, so either counts, and the statement uses IGDB's date. Dates that are otherwise a day apart go to the review file.
