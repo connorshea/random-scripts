@@ -29,16 +29,18 @@ Run these from this folder.
 
 1. `ruby igdb_dumper.rb` downloads every game on IGDB into `igdb_games.json`. It needs `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET`; see https://api-docs.igdb.com/#authentication. Skip this if the dump is recent enough.
 
-2. Pull the Wikidata data from QLever:
+2. Pull the Wikidata data from the Wikimedia Foundation's QLever server, which includes recent edits, such as items made by `create_new_games.rb`:
 
    ```sh
-   for q in store-ids names; do
-     curl -sS --compressed https://qlever.dev/api/wikidata -H 'Accept: text/tab-separated-values' \
-       --data-urlencode "query@wd-igdb-$q.rq" -o data/wd-igdb-$q.tsv
-   done
+   curl -sS --compressed https://query-next.wikidata.org/sparql -H 'Accept: text/tab-separated-values' \
+     --data-urlencode "query@wd-igdb-store-ids.rq" -o data/wd-igdb-store-ids.tsv
+   curl -sS --compressed https://query-next.wikidata.org/sparql -H 'Accept: text/tab-separated-values' \
+     --data-urlencode "query@wd-igdb-names-query-next.rq" -o data/wd-igdb-names.tsv
    ```
 
-   `wd-igdb-store-ids.rq` returns every non-deprecated P5794 value, and every P1733, P6278 and P2725 value of any rank, with its item. It also returns which Steam ID statements have a platform qualifier, and which items have P750 Steam. `wd-igdb-names.rq` returns the English and `mul` labels and aliases of every item with an IGDB ID. It uses QLever's `@en@rdfs:label` syntax: the same query with `FILTER(LANG(...))` times out.
+   `wd-igdb-store-ids.rq` returns every non-deprecated P5794 value, and every P1733, P6278 and P2725 value of any rank, with its item. It also returns which Steam ID statements have a platform qualifier, and which items have P750 Steam. `wd-igdb-names-query-next.rq` returns the English and `mul` labels and aliases of every item with an IGDB ID.
+
+   qlever.dev loads Wikidata from dumps, so it can be days or weeks behind. To use it anyway, send both queries to `https://qlever.dev/api/wikidata`, with `wd-igdb-names.rq` in place of `wd-igdb-names-query-next.rq`. That version uses QLever's `@en@rdfs:label` syntax, because the `FILTER(LANG(...))` version times out on qlever.dev, but query-next doesn't accept that syntax.
 
    If QLever fails while sending a result, it appends an error message to the incomplete file, and curl still exits successfully. The generator checks for that message and stops if it finds it. If it does, run the query again.
 
@@ -190,3 +192,22 @@ WIKIDATA_USERNAME=... WIKIDATA_PASSWORD=... ruby create_new_games.rb --limit 5
 Each item gets en and `mul` labels from the IGDB name, the en description "<year> video game" (the earliest of the IGDB and Steam release years), instance of (P31) video game (Q7889), the IGDB game ID (P5794) with the IGDB numeric game ID (P9043) as a qualifier, the Steam application ID (P1733) with platform qualifiers, distributed by (P750) Steam, distribution format (P437) digital distribution (Q269415), and a platform (P400) statement for each platform Steam lists. The IDs are referenced like the IGDB batches above, the platforms like the Steam platform batch, and P750 and P437 with inferred from (P3452) Steam.
 
 It skips games where an item in `data/wd-new-games-ids.tsv` already has the Steam or IGDB ID, or where the IGDB or Steam name matches a video game's label or alias in `data/wd-video-game-names.tsv`, after normalizing both the way the other scripts compare names. A name match may be a different game with the same name, so check the skipped file. Missing Steam platforms are fetched first, and games without any are skipped. Created items go to `data/new-games-created.tsv`, which reruns skip, and skipped games go to `data/new-games-create-skipped.tsv`.
+
+### Adding Epic and GOG IDs to the new items
+
+Once query-next has the new items, follow steps 2–4 of [Steam, Epic Games Store and GOG IDs from IGDB](#steam-epic-games-store-and-gog-ids-from-igdb), then run `ruby epic_slugs_check.rb`. To keep only the lines for the items that were just created:
+
+```sh
+for f in igdb-epic-ids.resolved igdb-gog-ids; do
+  awk -F'\t' 'NR==FNR { if (FNR > 1) q[$3]; next } $1 in q' \
+    data/new-games-created.tsv data/$f.qs.tsv > data/$f.new-items.qs.tsv
+done
+```
+
+To check that query-next has all of them, this prints how many created items are in the IGDB ID download:
+
+```sh
+awk -F'\t' 'NR==FNR { if (FNR > 1) q["<http://www.wikidata.org/entity/" $3 ">"]; next }
+  $1 in q { seen[$1] } END { print length(seen) }' \
+  data/new-games-created.tsv data/wd-igdb-store-ids.tsv
+```

@@ -1,0 +1,12 @@
+# The same as wd-igdb-names.rq, for the Wikimedia Foundation's QLever server
+# (query-next.wikidata.org), which doesn't accept the @lang@predicate syntax.
+# Use this one when the data has to include recent edits, which qlever.dev
+# doesn't have yet.
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+SELECT ?item ?name WHERE {
+  ?item wdt:P5794 [] ;
+        rdfs:label|skos:altLabel ?name .
+  FILTER(LANG(?name) = "en" || LANG(?name) = "mul")
+}
