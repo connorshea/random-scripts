@@ -6,7 +6,7 @@
 #
 # USAGE:
 #
-#   ruby create_new_games.rb [candidates-tsv] [--dry-run] [--limit N]
+#   ruby create_new_games.rb [candidates-tsv] [--dry-run] [--limit N] [--edit-group ID]
 #
 # candidates-tsv defaults to data/new-games-candidates.tsv. --dry-run prints
 # the item JSON instead of creating anything, and needs no credentials.
@@ -56,6 +56,13 @@
 #   are never created again.
 # - new-games-create-skipped.tsv: games that weren't created, and why. These
 #   are tried again on the next run.
+#
+# Each run's edits form one EditGroup, so they can be reviewed and undone
+# together at https://editgroups.toolforge.org/. The edit summary links to it,
+# with "CB" (custom bot) as the tool, see
+# https://www.wikidata.org/wiki/Wikidata:Edit_groups/Adding_a_tool. A random
+# ID is made for each run; pass --edit-group ID to add to an earlier group
+# instead, e.g. after a run was stopped.
 
 require 'bundler/inline'
 
@@ -67,6 +74,7 @@ gemfile do
 end
 
 require 'date'
+require 'securerandom'
 require 'set'
 require 'json'
 require_relative '../wikidata_helper.rb'
@@ -218,6 +226,13 @@ if (i = args.index('--limit'))
   abort '--limit needs a number' if limit.nil? || limit < 1
   args.slice!(i, 2)
 end
+edit_group = SecureRandom.hex(4)
+if (i = args.index('--edit-group'))
+  edit_group = args[i + 1].to_s
+  abort '--edit-group needs 4 to 32 lowercase hex digits' unless edit_group.match?(/\A[0-9a-f]{4,32}\z/)
+  args.slice!(i, 2)
+end
+summary = "#{EDIT_SUMMARY} ([[:toolforge:editgroups/b/CB/#{edit_group}|details]])"
 candidates_path = args[0] || File.join(DATA_DIR, 'new-games-candidates.tsv')
 abort "#{candidates_path} doesn't exist. Run new_games_candidates.rb first." unless File.exist?(candidates_path)
 abort "#{DUMP_PATH} doesn't exist; its download date is the IGDB references' retrieved date." unless File.exist?(DUMP_PATH)
@@ -243,6 +258,9 @@ platforms_retrieved = SteamPlatforms.load_retrieved
 client = MediawikiApi::Wikidata::WikidataClient.new('https://www.wikidata.org/w/api.php')
 client.log_in(ENV.fetch('WIKIDATA_USERNAME'), ENV.fetch('WIKIDATA_PASSWORD')) unless dry_run
 
+puts "Edit summary: #{summary}"
+puts "EditGroup: https://editgroups.toolforge.org/b/CB/#{edit_group}/" unless dry_run
+
 created_count = 0
 rows.each do |row|
   label = "#{row['igdb_name']} (Steam #{row['steam_id']}, IGDB #{row['igdb_id']})"
@@ -264,7 +282,7 @@ rows.each do |row|
     puts JSON.pretty_generate(data)
   else
     begin
-      response = client.action(:wbeditentity, token_type: 'csrf', new: 'item', data: data.to_json, summary: EDIT_SUMMARY)
+      response = client.action(:wbeditentity, token_type: 'csrf', new: 'item', data: data.to_json, summary: summary)
     rescue MediawikiApi::ApiError => e
       # Includes an item with the same label and description already existing.
       next skip.call("Wikidata refused it: #{e.message}")

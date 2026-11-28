@@ -193,6 +193,8 @@ Each item gets en and `mul` labels from the IGDB name, the en description "<year
 
 It skips games where an item in `data/wd-new-games-ids.tsv` already has the Steam or IGDB ID, or where the IGDB or Steam name matches a video game's label or alias in `data/wd-video-game-names.tsv`, after normalizing both the way the other scripts compare names. A name match may be a different game with the same name, so check the skipped file. Missing Steam platforms are fetched first, and games without any are skipped. Created items go to `data/new-games-created.tsv`, which reruns skip, and skipped games go to `data/new-games-create-skipped.tsv`.
 
+Each run's edits form one [EditGroup](https://editgroups.toolforge.org/), linked from the edit summary, so the whole run can be reviewed or undone at once. The script prints the group's URL when it starts. Pass `--edit-group ID` with an earlier run's ID to add to that group, for example after stopping a run partway.
+
 ### Adding Epic and GOG IDs to the new items
 
 Once query-next has the new items, follow steps 2–4 of [Steam, Epic Games Store and GOG IDs from IGDB](#steam-epic-games-store-and-gog-ids-from-igdb), then run `ruby epic_slugs_check.rb`. To keep only the lines for the items that were just created:
