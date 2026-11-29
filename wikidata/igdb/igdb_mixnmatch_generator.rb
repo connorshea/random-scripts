@@ -16,13 +16,24 @@ end
 
 puts "#{igdb_games.count} games!"
 
+# IGDB game_status values that get their own description.
+UNRELEASED_STATUSES = {
+  6 => 'Cancelled',
+  7 => 'Rumored'
+}.freeze
+
 # An array of hashes with the necessary data.
 entries = []
 igdb_games.each do |game|
   # Generate a description based on the data we have.
   description = ''
+  # Say so for games that never came out, so they aren't matched to a released
+  # game with the same name. A release date on these is only a planned one, so
+  # leave out the year.
+  if UNRELEASED_STATUSES.key?(game[:game_status])
+    description += "#{UNRELEASED_STATUSES[game[:game_status]]} video game"
   # Use the release year if the release date exists, otherwise skip it.
-  if game[:first_release_date].nil?
+  elsif game[:first_release_date].nil?
     description += 'Video game'
   else
     # IGDB dates are midnight UTC, so use the UTC year, or a January 1 release
