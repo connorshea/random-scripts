@@ -1,5 +1,5 @@
 # This script is for dumping all the games on IGDB with the first release date,
-# platforms, involved companies, slug, and ID.
+# release date formats, platforms, involved companies, slug, and ID.
 #
 # It will write the data in a nicely formatted JSON file at `igdb_games.json`.
 # `igdb_mixnmatch_generator.rb` converts this data into a TSV that can be used
@@ -49,6 +49,7 @@ GAME_FIELDS = %w[
   external_games.external_game_source
   external_games.url
   external_games.uid
+  release_dates.date_format.format
 ].join(',').freeze
 
 GAME_FILTER = 'where game_type = 0;'.freeze
@@ -117,6 +118,9 @@ def normalize_game(game)
     platform['name'] == 'PC (Microsoft Windows)' ? 'Microsoft Windows' : platform['name']
   end
   game['involved_companies'] = (game['involved_companies'] || []).filter_map { |ic| ic.dig('company', 'name') }
+  # The format of each release date, e.g. "YYYYMMMMDD", "YYYY" or "TBD". A
+  # game with only TBD release dates hasn't come out yet.
+  game['release_date_formats'] = (game.delete('release_dates') || []).filter_map { |rd| rd.dig('date_format', 'format') }.uniq
 
   # Keep the old `category` keys so the other scripts in this directory that
   # read igdb_games.json keep working.

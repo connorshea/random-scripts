@@ -21,6 +21,7 @@ UNRELEASED_STATUSES = {
   6 => 'Cancelled',
   7 => 'Rumored'
 }.freeze
+NOW = Time.now.to_i
 
 # An array of hashes with the necessary data.
 entries = []
@@ -32,6 +33,11 @@ igdb_games.each do |game|
   # leave out the year.
   if UNRELEASED_STATUSES.key?(game[:game_status])
     description += "#{UNRELEASED_STATUSES[game[:game_status]]} video game"
+  # A first release date in the future, or no date and every release date
+  # "TBD", means the game isn't out yet.
+  elsif (game[:first_release_date] && game[:first_release_date] > NOW) ||
+        (game[:first_release_date].nil? && !(game[:release_date_formats] || []).empty? && game[:release_date_formats].all?('TBD'))
+    description += 'Unreleased video game'
   # Use the release year if the release date exists, otherwise skip it.
   elsif game[:first_release_date].nil?
     description += 'Video game'
@@ -43,7 +49,11 @@ igdb_games.each do |game|
   # Add the platforms that the game supports, if any.
   description += " for #{game[:platforms].first(3).join(', ')}" unless game[:platforms].count.zero?
   # Add the names of the first 2 involved companies in the list.
-  description += " by #{game[:involved_companies].first(2).join(' and ')}" unless game[:involved_companies].count.zero?
+  # A company is listed once per role, e.g. as both developer and publisher, and
+  # IGDB sometimes has two entries for one company, e.g. "Neilo Inc" and
+  # "Neilo Inc.".
+  companies = game[:involved_companies].uniq { |name| name.strip.delete_suffix('.') }
+  description += " by #{companies.first(2).join(' and ')}" unless companies.empty?
   # A company name can already end with one, e.g. "MicroProse Software, Inc."
   description += "." unless description.end_with?(".")
 
