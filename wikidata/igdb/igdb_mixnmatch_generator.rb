@@ -2,11 +2,13 @@ require 'json'
 
 # Generate a Mix'n'match catalog from the IGDB data dump.
 
-# Mix'n'match's format requires these columns:
-# - Entry ID (your alphanumeric identifier; must be unique within the catalog)
-# - Entry name (will also be used for the search in mix'n'match later)
-# - Entry description
-# - Entry type (item identifier, e.g. "Q5"; recommended)
+# Mix'n'match identifies columns by the header row, which it requires. See
+# https://meta.wikimedia.org/wiki/Mix%27n%27match/Import. The columns are:
+# - id: the IGDB slug, unique within the catalog
+# - name: also used for the search in Mix'n'match
+# - desc: at most 255 characters
+# - url: the IGDB page, so links don't depend on the catalog's property
+# - type: an item ID, e.g. "Q5"
 
 igdb_games = JSON.load(File.open(File.join(File.dirname(__FILE__), 'igdb_games.json'))).map do |game|
   game.transform_keys(&:to_sym)
@@ -38,14 +40,16 @@ igdb_games.each do |game|
     id: game[:slug],
     title: game[:name],
     description: description,
+    url: "https://www.igdb.com/games/#{game[:slug]}",
     type: "Q7889"
   }
 end
 
 # Create lines for the TSV file.
-lines = entries.map do |entry|
-  entry.values_at(:id, :title, :description, :type).join("\t")
+lines = [%w[id name desc url type].join("\t")]
+lines += entries.map do |entry|
+  entry.values_at(:id, :title, :description, :url, :type).join("\t")
 end
 
-File.write(File.join(File.dirname(__FILE__), 'igdb_mixnmatch.tsv'), lines.join("\n"))
+File.write(File.join(File.dirname(__FILE__), 'igdb_mixnmatch.tsv'), lines.join("\n") + "\n")
 
