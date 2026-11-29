@@ -1,0 +1,43 @@
+# Every instance of (P31) video game (Q7889) with a Steam application ID
+# (P1733, not deprecated) that has a
+# platform (P400) qualifier of Windows (Q1406), macOS (Q14116) or Linux (Q388)
+# that isn't also a main P400 value on the item (any rank except deprecated).
+# One row per item and Steam ID, with the missing platforms. The label is the
+# English one, or the mul one if there's no English label.
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX p: <http://www.wikidata.org/prop/>
+PREFIX ps: <http://www.wikidata.org/prop/statement/>
+PREFIX pq: <http://www.wikidata.org/prop/qualifier/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?item (SAMPLE(?label) AS ?itemLabel) ?steamId
+       (GROUP_CONCAT(DISTINCT ?platformLabel; separator=", ") AS ?missingPlatforms)
+WHERE {
+  VALUES ?platform { wd:Q1406 wd:Q14116 wd:Q388 }
+  ?item wdt:P31 wd:Q7889 .
+  ?item p:P1733 ?steamStatement .
+  ?steamStatement ps:P1733 ?steamId ;
+                  pq:P400 ?platform ;
+                  wikibase:rank ?steamRank .
+  FILTER(?steamRank != wikibase:DeprecatedRank)
+  FILTER NOT EXISTS {
+    ?item p:P400 ?platformStatement .
+    ?platformStatement ps:P400 ?platform ;
+                       wikibase:rank ?rank .
+    FILTER(?rank != wikibase:DeprecatedRank)
+  }
+  ?platform rdfs:label ?platformLabel .
+  FILTER(LANG(?platformLabel) = "en")
+  OPTIONAL {
+    ?item rdfs:label ?enLabel .
+    FILTER(LANG(?enLabel) = "en")
+  }
+  OPTIONAL {
+    ?item rdfs:label ?mulLabel .
+    FILTER(LANG(?mulLabel) = "mul")
+  }
+  BIND(STR(COALESCE(?enLabel, ?mulLabel, "")) AS ?label)
+}
+GROUP BY ?item ?steamId
+ORDER BY ?itemLabel

@@ -128,6 +128,30 @@ Q10840122	P400	Q1406	S248	Q337535	S1733	"1657240"	S813	+2026-11-15T00:00:00Z/11
 
 An item with several Steam IDs gets the platforms of all of them, and each statement is referenced with every Steam ID that lists that platform.
 
+### Platforms in Steam ID qualifiers but not on the item
+
+`steam_platform_qualifier_quickstatements.rb` covers video games that already have a P400 statement, but are missing a platform that a platform qualifier on their Steam ID names. Nothing is edited.
+
+1. Pull the items from query-next:
+
+   ```sh
+   curl -sS --compressed https://query-next.wikidata.org/sparql -H 'Accept: text/tab-separated-values' \
+     --data-urlencode "query@wd-steam-platform-qualifier-mismatch.rq" -o data/wd-steam-platform-qualifier-mismatch.tsv
+   ```
+
+   `wd-steam-platform-qualifier-mismatch.rq` returns every instance of (P31) video game (Q7889) with a non-deprecated Steam ID that has a Windows, macOS or Linux qualifier which isn't a main P400 value of any rank except deprecated. There's one row for each item and Steam ID.
+
+2. `ruby steam_platform_qualifier_quickstatements.rb data/wd-steam-platform-qualifier-mismatch.tsv` writes `data/steam-platform-qualifier-ids-to-check.txt`, the Steam IDs whose platforms haven't been fetched yet.
+
+3. `ruby steam_platforms_fetch.rb data/steam-platform-qualifier-ids-to-check.txt`.
+
+4. Run step 2 again. It writes:
+
+   - `data/steam-platform-qualifier.qs.tsv`: the batch.
+   - `data/steam-platform-qualifier-skipped.tsv`: platforms that weren't added, and why.
+
+A platform is only added when Steam still lists it for that app, so a qualifier that's out of date isn't copied. Statements are referenced the same way as above.
+
 ## New game candidates
 
 `new_games_candidates.rb` lists released games that are on Steam and IGDB but not on Wikidata, most-reviewed on Steam first, as candidates for new items. Nothing is edited.
