@@ -23,13 +23,16 @@ igdb_games.each do |game|
   if game[:first_release_date].nil?
     description += 'Video game'
   else
-    description += "#{Time.at(game[:first_release_date]).year} video game"
+    # IGDB dates are midnight UTC, so use the UTC year, or a January 1 release
+    # comes out a year early in timezones behind UTC.
+    description += "#{Time.at(game[:first_release_date]).utc.year} video game"
   end
   # Add the platforms that the game supports, if any.
   description += " for #{game[:platforms].first(3).join(', ')}" unless game[:platforms].count.zero?
   # Add the names of the first 2 involved companies in the list.
   description += " by #{game[:involved_companies].first(2).join(' and ')}" unless game[:involved_companies].count.zero?
-  description += "."
+  # A company name can already end with one, e.g. "MicroProse Software, Inc."
+  description += "." unless description.end_with?(".")
 
   entries << {
     id: game[:slug],
