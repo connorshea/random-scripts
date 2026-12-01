@@ -1,0 +1,25 @@
+# Every item with a Steam application ID (P1733, not deprecated), with its
+# instance of (P31) values and its software engine (P408) values (any rank
+# except deprecated). One row per item and Steam ID.
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX p: <http://www.wikidata.org/prop/>
+PREFIX ps: <http://www.wikidata.org/prop/statement/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+SELECT ?item ?steamId
+       (GROUP_CONCAT(DISTINCT STR(?type); separator=" ") AS ?types)
+       (GROUP_CONCAT(DISTINCT STR(?engine); separator=" ") AS ?engines)
+WHERE {
+  ?item p:P1733 ?steamStatement .
+  ?steamStatement ps:P1733 ?steamId ;
+                  wikibase:rank ?steamRank .
+  FILTER(?steamRank != wikibase:DeprecatedRank)
+  OPTIONAL { ?item wdt:P31 ?type }
+  OPTIONAL {
+    ?item p:P408 ?engineStatement .
+    ?engineStatement ps:P408 ?engine ;
+                     wikibase:rank ?engineRank .
+    FILTER(?engineRank != wikibase:DeprecatedRank)
+  }
+}
+GROUP BY ?item ?steamId

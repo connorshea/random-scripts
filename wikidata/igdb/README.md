@@ -287,3 +287,35 @@ An item gets a date only when:
 - IGDB's date is the same day as Steam's, in UTC or in US Pacific time
 
 Steam stores the release as a timestamp, which can fall on different days in different time zones. IGDB's dates agree with Steam's UTC day for some games and its Pacific day for others, so either counts, and the statement uses IGDB's date. Dates that are otherwise a day apart go to the review file.
+
+## Godot games from SteamDB
+
+`steamdb_engine_quickstatements.rb` adds software engine (P408) Godot (Q16972633) to video games whose Steam ID is in SteamDB's list of Godot games. SteamDB detects the engine from the game's files.
+
+### Steps
+
+1. Open https://steamdb.info/tech/Engine/Godot/ with the "Games only" filter, show every row, and save the page as HTML.
+
+2. Pull every Steam ID on Wikidata, with each item's P31 and P408 values:
+
+   ```sh
+   curl -sS --compressed https://query-next.wikidata.org/sparql -H 'Accept: text/tab-separated-values' \
+     --data-urlencode "query@wd-steam-engines.rq" -o data/wd-steam-engines.tsv
+   ```
+
+3. `ruby steamdb_engine_quickstatements.rb ~/Desktop/games-using-godot-on-steam.html data/wd-steam-engines.tsv [YYYY-MM-DD]` writes:
+
+   - `data/steamdb-godot.qs.tsv`: the batch.
+   - `data/steamdb-godot-skipped.tsv`: games that weren't edited, and why.
+
+   The date is the retrieved date for the references. It defaults to the HTML file's modification date.
+
+Each statement is referenced the way earlier SteamDB-sourced P408 statements on Wikidata are, with a retrieved date added. An item with several Steam IDs on the list gets one reference for each:
+
+```
+Q123	P408	Q16972633	S248	Q111496405	S854	"https://steamdb.info/app/1942280/info/"	S813	+2026-12-01T00:00:00Z/11
+```
+
+Only the table rows are read. The page header also links to "popular today" apps, which have nothing to do with Godot.
+
+An item is skipped when its Steam ID is in `EXCLUDED_STEAM_IDS` (games SteamDB lists by mistake, such as Space Engineers, and collections and anthologies of separate games), when its name matches `TEST_APP_NAME` (test releases, playtests and test apps), when it already has P408 Godot, when it has any other P408 value (a different engine, a Godot fork or a custom engine), when it isn't an instance of (P31) video game (Q7889), or when its Steam ID is on more than one item.
