@@ -1,0 +1,14 @@
+# Every developer (P178) of every item with an IGDB game ID (P5794, not
+# deprecated), with the developer's IGDB company ID (P9650) if it has one.
+# Items with several IGDB IDs or developers get a row for each combination.
+PREFIX p: <http://www.wikidata.org/prop/>
+PREFIX ps: <http://www.wikidata.org/prop/statement/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+SELECT ?game ?igdb ?dev ?devIgdb WHERE {
+  ?game p:P5794 ?st .
+  ?st ps:P5794 ?igdb ; wikibase:rank ?rank .
+  FILTER(?rank != wikibase:DeprecatedRank)
+  ?game wdt:P178 ?dev .
+  OPTIONAL { ?dev wdt:P9650 ?devIgdb }
+}

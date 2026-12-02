@@ -1,0 +1,11 @@
+# Labels and aliases, in every language, of every developer (P178) of an item
+# with an IGDB game ID (P5794). Used to check IGDB company names before adding
+# IGDB company IDs (P9650). All languages, because some studios (Japanese ones
+# especially) have their romanized name only in a language other than English.
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+SELECT DISTINCT ?dev ?name WHERE {
+  ?game wdt:P5794 [] ; wdt:P178 ?dev .
+  { ?dev rdfs:label ?name } UNION { ?dev skos:altLabel ?name }
+}

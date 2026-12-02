@@ -1,0 +1,7 @@
+# Games with an IGDB game ID (P5794) whose developer (P178) has an IGDB company
+# ID (P9650). These are the known-good pairs to check IGDB's developers against.
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+SELECT ?game ?igdbGame ?dev ?igdbCompany WHERE {
+  ?game wdt:P5794 ?igdbGame ; wdt:P178 ?dev .
+  ?dev wdt:P9650 ?igdbCompany .
+}

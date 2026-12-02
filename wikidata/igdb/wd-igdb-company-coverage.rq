@@ -1,0 +1,12 @@
+# How many items have an IGDB company ID (P9650), how many have an IGDB game
+# ID (P5794), and how many of those games have no developer (P178).
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+SELECT
+  (COUNT(DISTINCT ?company) AS ?companies_with_igdb_id)
+  (COUNT(DISTINCT ?game) AS ?games_with_igdb_id)
+  (COUNT(DISTINCT ?gameNoDev) AS ?games_with_igdb_id_no_developer)
+WHERE {
+  { ?company wdt:P9650 [] }
+  UNION { ?game wdt:P5794 [] }
+  UNION { ?gameNoDev wdt:P5794 [] . FILTER NOT EXISTS { ?gameNoDev wdt:P178 [] } }
+}

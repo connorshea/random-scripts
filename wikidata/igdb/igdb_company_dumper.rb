@@ -1,8 +1,13 @@
 # This script is for dumping all the companies on IGDB with the slug and ID.
 #
 # It will write the data in a nicely formatted JSON file at `igdb_companies.json`.
-# There'll be a secondary script written for converting this data into a TSV
-# that can be used for Mix'n'match.
+# `igdb_company_mixnmatch_generator.rb` converts it into a Mix'n'match catalog.
+#
+# Each company has:
+# - developed, published: the names of up to three games, for the Mix'n'match
+#   description.
+# - developed_slugs: the slugs of every game IGDB lists the company as a
+#   developer of, for matching against IGDB game IDs (P5794) on Wikidata.
 #
 # Just need these two variables set up:
 # TWITCH_CLIENT_ID
@@ -48,7 +53,7 @@ end
 
 def igdb_companies_body(offset = 0)
   <<~APICALYPSE
-    fields name,slug,description,change_date,country,developed.name,published.name;
+    fields name,slug,description,change_date,country,developed.name,developed.slug,published.name;
     sort slug asc;
     limit 500;
     offset #{offset};
@@ -83,6 +88,7 @@ igdb_companies = []
     company['country'] ||= nil
     company['description'] ||= nil
     company['developed'] ||= []
+    company['developed_slugs'] = company['developed'].map { |developed| developed['slug'] }.compact
     company['developed'] = company['developed'].first(3).map { |developed| developed['name'] }
     company['published'] ||= []
     company['published'] = company['published'].first(3).map { |published| published['name'] }
@@ -94,6 +100,6 @@ igdb_companies = []
   sleep 1
 end
 
-puts JSON.pretty_generate(igdb_companies)
+puts "Dumped #{igdb_companies.count} companies."
 
 File.write(File.join(File.dirname(__FILE__), 'igdb_companies.json'), JSON.pretty_generate(igdb_companies))
