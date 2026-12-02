@@ -8,6 +8,8 @@
 #   description.
 # - developed_slugs: the slugs of every game IGDB lists the company as a
 #   developer of, for matching against IGDB game IDs (P5794) on Wikidata.
+# - developed_games: the same games, as slug => name. Unlike igdb_games.json,
+#   it includes DLC, ports and the like, so igdb_batch_check.rb can check names.
 #
 # Just need these two variables set up:
 # TWITCH_CLIENT_ID
@@ -89,6 +91,8 @@ igdb_companies = []
     company['description'] ||= nil
     company['developed'] ||= []
     company['developed_slugs'] = company['developed'].map { |developed| developed['slug'] }.compact
+    company['developed_games'] = company['developed'].select { |developed| developed['slug'] }
+                                                     .to_h { |developed| [developed['slug'], developed['name']] }
     company['developed'] = company['developed'].first(3).map { |developed| developed['name'] }
     company['published'] ||= []
     company['published'] = company['published'].first(3).map { |published| published['name'] }

@@ -326,7 +326,7 @@ An item is skipped when its Steam ID is in `EXCLUDED_STEAM_IDS` (games SteamDB l
 
 ### Steps
 
-1. `TWITCH_CLIENT_ID=... TWITCH_CLIENT_SECRET=... ruby igdb_company_dumper.rb` dumps every IGDB company into `igdb_companies.json`, with the slugs of every game it developed. It's the same dump `igdb_company_mixnmatch_generator.rb` uses.
+1. `TWITCH_CLIENT_ID=... TWITCH_CLIENT_SECRET=... ruby igdb_company_dumper.rb` dumps every IGDB company into `igdb_companies.json`, with the slug and name of every game it developed. It's the same dump `igdb_company_mixnmatch_generator.rb` uses.
 
 2. Pull every developer of every game with an IGDB ID, with the developer's IGDB company ID if it has one, and the developers' labels and aliases:
 
@@ -397,3 +397,36 @@ Q211007	P178	Q11333792	S248	Q20056333	S5794	"last-bullet"	S813	+2026-12-02T00:00
 ### Rules
 
 A game is only edited when every one of its IGDB developers has exactly one item with that IGDB company ID, so no game gets a partial list of developers. Games with several IGDB IDs are skipped unless all of them list the same developers. When two IGDB companies are on the same item, the game gets that developer once.
+
+Check the batch with `igdb_batch_check.rb` before running it.
+
+## Checking batches
+
+`igdb_batch_check.rb` checks the developer and IGDB company ID batches against the items' instance of (P31) values and names, and writes a copy of each batch without the statements that fail.
+
+### Steps
+
+1. Pull the P31 values of every item with an IGDB game or company ID, and the names of every item with an IGDB game ID:
+
+   ```sh
+   curl -sS --compressed https://query-next.wikidata.org/sparql -H 'Accept: text/tab-separated-values' \
+     --data-urlencode "query@wd-igdb-types.rq" -o data/wd-igdb-types.tsv
+   curl -sS --compressed https://query-next.wikidata.org/sparql -H 'Accept: text/tab-separated-values' \
+     --data-urlencode "query@wd-igdb-names-query-next.rq" -o data/wd-igdb-names.tsv
+   ```
+
+   `wd-igdb-types.rq` also returns whether each P31 value is a subclass of video game (Q7889), organization (Q43229) or human (Q5).
+
+2. `ruby igdb_batch_check.rb data/wd-igdb-types.tsv data/wd-igdb-names.tsv igdb_companies.json data/igdb-developers.qs.tsv data/igdb-company-ids.qs.tsv` writes:
+
+   - `data/igdb-developers.checked.qs.tsv` and `data/igdb-company-ids.checked.qs.tsv`: the statements that passed. Run these instead of the originals.
+   - `data/igdb-batch-check.tsv`: every check that failed, with the item's P31 values or both names.
+
+### Rules
+
+- Developer (P178) statements: the game must be a video game, the developer an organization or a human, and the IGDB game's name must match one of the game's English or `mul` labels or aliases. The IGDB game is the one in the statement's reference, and its name comes from `igdb_companies.json`, which unlike `igdb_games.json` has DLC and ports. Names are compared without case, accents, punctuation, spaces or trademark symbols, "&" counts as "and", and the Roman numerals II to IX count as 2 to 9. "I" and "X" don't, since "I" is also a word and "Mega Man X" isn't "Mega Man 10". If any of a game's developer statements fails, all of them are dropped.
+- IGDB company ID (P9650) statements: the item must be an organization or a human.
+
+"Is a video game" and so on means one of the item's P31 values is that class or a subclass of it. A game with no English or `mul` label fails the name check.
+
+The failures are mostly worth fixing on Wikidata: an IGDB game ID on the item for a different edition, or for the physical pinball machine a Pinball Arcade table is based on, and items with no P31.

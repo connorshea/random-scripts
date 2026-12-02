@@ -1,0 +1,12 @@
+# The instance of (P31) values of every item with an IGDB game ID (P5794) or
+# IGDB company ID (P9650), and whether each one is a subclass (P279) of video
+# game (Q7889), organization (Q43229) or human (Q5), counting itself.
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+SELECT ?item ?type ?game ?org ?human WHERE {
+  { SELECT DISTINCT ?item WHERE { { ?item wdt:P5794 [] } UNION { ?item wdt:P9650 [] } } }
+  ?item wdt:P31 ?type .
+  OPTIONAL { ?type wdt:P279* wd:Q7889 . BIND("1" AS ?game) }
+  OPTIONAL { ?type wdt:P279* wd:Q43229 . BIND("1" AS ?org) }
+  OPTIONAL { ?type wdt:P279* wd:Q5 . BIND("1" AS ?human) }
+}
