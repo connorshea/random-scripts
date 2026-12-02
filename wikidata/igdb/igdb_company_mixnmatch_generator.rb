@@ -16,29 +16,48 @@ end
 
 puts "#{igdb_companies.count} companies!"
 
+MAX_DESCRIPTION_LENGTH = 255
+
+# "Video game developer and publisher that developed A, B and published C."
+# When both lists are the same, "...that developed and published A, B." IGDB
+# can list two games with the same name, so names are deduped. A game name can
+# already end with a period, and the description doesn't get a second one.
+def company_description(developed, published)
+  role =
+    if developed.any? && published.any? then 'developer and publisher'
+    elsif developed.any? then 'developer'
+    elsif published.any? then 'publisher'
+    else 'company'
+    end
+  parts = []
+  if developed.any? && developed == published
+    parts << "developed and published #{developed.join(', ')}"
+  else
+    parts << "developed #{developed.join(', ')}" if developed.any?
+    parts << "published #{published.join(', ')}" if published.any?
+  end
+  description = "Video game #{role}"
+  description += " that #{parts.join(' and ')}" if parts.any?
+  description.end_with?('.') ? description : "#{description}."
+end
+
 # An array of hashes with the necessary data.
 entries = []
 igdb_companies.each do |company|
-  # Generate a description based on the data we have.
-  description = 'Video game'
-  if !company[:developed].empty? && !company[:published].empty?
-    description += ' developer and publisher'
-  elsif !company[:developed].empty?
-    description += ' developer'
-  elsif !company[:published].empty?
-    description += ' publisher'
-  else
-    description += ' company'
+  # The slug is the catalog ID and the URL, so an entry without one (IGDB has a
+  # company named "-") can't be listed.
+  next if company[:slug].to_s.strip.empty?
+
+  developed = company[:developed].map(&:strip).uniq
+  published = company[:published].map(&:strip).uniq
+  description = company_description(developed, published)
+  # Mix'n'match cuts descriptions at 255 characters, so drop games from the end
+  # of the longer list until it fits, and as a last resort cut the text.
+  while description.length > MAX_DESCRIPTION_LENGTH && (developed.size + published.size) > 2
+    developed.size >= published.size ? developed.pop : published.pop
+    description = company_description(developed, published)
   end
-  # Use the developed games if they exist, otherwise skip it.
-  if !company[:developed].empty? && !company[:published].empty?
-    description += " that developed #{company[:developed].join(', ')} and published #{company[:published].join(', ')}"
-  elsif !company[:developed].empty?
-    description += " that developed #{company[:developed].join(', ')}"
-  elsif !company[:published].empty?
-    description += " that published #{company[:published].join(', ')}"
-  end
-  description += "."
+  description = "#{description[0, MAX_DESCRIPTION_LENGTH - 1]}…" if description.length > MAX_DESCRIPTION_LENGTH
 
   entries << {
     id: company[:slug],
