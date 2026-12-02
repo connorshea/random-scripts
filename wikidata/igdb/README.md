@@ -319,3 +319,81 @@ Q123	P408	Q16972633	S248	Q111496405	S854	"https://steamdb.info/app/1942280/info/
 Only the table rows are read. The page header also links to "popular today" apps, which have nothing to do with Godot.
 
 An item is skipped when its Steam ID is in `EXCLUDED_STEAM_IDS` (games SteamDB lists by mistake, such as Space Engineers, and collections and anthologies of separate games), when its name matches `TEST_APP_NAME` (test releases, playtests and test apps), when it already has P408 Godot, when it has any other P408 value (a different engine, a Godot fork or a custom engine), when it isn't an instance of (P31) video game (Q7889), or when its Steam ID is on more than one item.
+
+## IGDB company IDs on developers
+
+`igdb_company_ids_quickstatements.rb` adds IGDB company IDs (P9650) to video game developers, by comparing games' developers on Wikidata and IGDB.
+
+### Steps
+
+1. `TWITCH_CLIENT_ID=... TWITCH_CLIENT_SECRET=... ruby igdb_company_dumper.rb` dumps every IGDB company into `igdb_companies.json`, with the slugs of every game it developed. It's the same dump `igdb_company_mixnmatch_generator.rb` uses.
+
+2. Pull every developer of every game with an IGDB ID, with the developer's IGDB company ID if it has one, and the developers' labels and aliases:
+
+   ```sh
+   curl -sS --compressed https://query-next.wikidata.org/sparql -H 'Accept: text/tab-separated-values' \
+     --data-urlencode "query@wd-igdb-game-developers-all.rq" -o data/wd-igdb-game-developers-all.tsv
+   curl -sS --compressed https://query-next.wikidata.org/sparql -H 'Accept: text/tab-separated-values' \
+     --data-urlencode "query@wd-igdb-developer-names.rq" -o data/wd-igdb-developer-names.tsv
+   ```
+
+   `wd-igdb-developer-names.rq` returns labels and aliases in every language, because some studios (Japanese ones especially) have their romanized name only in a language other than English.
+
+3. `ruby igdb_company_ids_quickstatements.rb igdb_companies.json data/wd-igdb-game-developers-all.tsv data/wd-igdb-developer-names.tsv` writes:
+
+   - `data/igdb-company-ids.qs.tsv`: the batch.
+   - `data/igdb-company-ids-review.tsv`: pairs that didn't pass, with the IGDB name, the developer's Wikidata names, how well they matched, and why.
+
+Each ID is referenced with stated in (P248) IGDB (Q20056333) and retrieved (P813) set to the day `igdb_companies.json` was dumped:
+
+```
+Q116040686	P9650	"blender-games"	S248	Q20056333	S813	+2026-12-02T00:00:00Z/11
+```
+
+`wd-igdb-company-coverage.rq` counts the items with an IGDB company ID, the items with an IGDB game ID, and how many of those have no developer, and `wd-igdb-game-developers.rq` lists the games whose developer already has an IGDB company ID. Neither is needed for the batch.
+
+### Matching rules
+
+A game votes for a pair when it has exactly one developer on Wikidata (not counting "unknown value") and exactly one on IGDB. A pair goes in the batch when:
+
+- at least two games vote for it,
+- at least 90% of the votes for the Wikidata developer are for this IGDB company, and at least 90% of the votes for the IGDB company are for this developer. A few strays are usually ports or mistakes. More mean the developer is split across several IGDB companies (Konami and its studios) or the other way around,
+- the developer has no IGDB company ID yet, and no other item has this one,
+- the IGDB name matches one of the developer's labels or aliases, in any language. Names are compared without case, accents, punctuation, spaces, legal suffixes like "Inc.", "Ltd." and "S.p.A.", or a "Games" or "Studio" at the end. So "Sukeban" matches "Sukeban Games", but "Games Incubator" doesn't match "Incubator Games".
+
+The name check mostly catches developers that are people on Wikidata and their company on IGDB (Llamasoft and Jeff Minter), and different companies. Names that only match without words like "Entertainment", "Interactive" or "Digital" go in the review file as a `loose name match`, since those also match a parent company with its subsidiary ("Konami Digital Entertainment").
+
+The review file leaves out stray votes for developers and companies that are already paired, on Wikidata or in the batch.
+
+## Developers from IGDB
+
+`igdb_developers_quickstatements.rb` adds developer (P178) statements to items with an IGDB game ID and no developer, from the companies IGDB lists as the game's developers.
+
+### Steps
+
+1. Dump the IGDB companies as in step 1 above.
+
+2. Pull every IGDB company ID on Wikidata, and every item with an IGDB game ID and no developer:
+
+   ```sh
+   curl -sS --compressed https://query-next.wikidata.org/sparql -H 'Accept: text/tab-separated-values' \
+     --data-urlencode "query@wd-igdb-company-ids.rq" -o data/wd-igdb-company-ids.tsv
+   curl -sS --compressed https://query-next.wikidata.org/sparql -H 'Accept: text/tab-separated-values' \
+     --data-urlencode "query@wd-igdb-games-no-developer.rq" -o data/wd-igdb-games-no-developer.tsv
+   ```
+
+3. `ruby igdb_developers_quickstatements.rb igdb_companies.json data/wd-igdb-company-ids.tsv data/wd-igdb-games-no-developer.tsv` writes:
+
+   - `data/igdb-developers.qs.tsv`: the batch.
+   - `data/igdb-developers-skipped.tsv`: games that weren't edited, and why.
+   - `data/igdb-developers-unmapped-companies.tsv`: the IGDB companies with no item that kept games out of the batch, most games first. These are the ones worth matching next, in Mix'n'match or with `igdb_company_ids_quickstatements.rb`.
+
+Each statement is referenced like the IGDB ID batches:
+
+```
+Q211007	P178	Q11333792	S248	Q20056333	S5794	"last-bullet"	S813	+2026-12-02T00:00:00Z/11
+```
+
+### Rules
+
+A game is only edited when every one of its IGDB developers has exactly one item with that IGDB company ID, so no game gets a partial list of developers. Games with several IGDB IDs are skipped unless all of them list the same developers. When two IGDB companies are on the same item, the game gets that developer once.
