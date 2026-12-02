@@ -1,0 +1,9 @@
+# Every IGDB company ID (P9650, not deprecated), with the item it's on.
+PREFIX p: <http://www.wikidata.org/prop/>
+PREFIX ps: <http://www.wikidata.org/prop/statement/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+SELECT ?item ?igdb WHERE {
+  ?item p:P9650 ?st .
+  ?st ps:P9650 ?igdb ; wikibase:rank ?rank .
+  FILTER(?rank != wikibase:DeprecatedRank)
+}

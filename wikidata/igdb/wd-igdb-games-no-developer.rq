@@ -1,0 +1,11 @@
+# Every item with an IGDB game ID (P5794, not deprecated) and no developer
+# (P178) statement of any rank, with its IGDB IDs.
+PREFIX p: <http://www.wikidata.org/prop/>
+PREFIX ps: <http://www.wikidata.org/prop/statement/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+SELECT ?game ?igdb WHERE {
+  ?game p:P5794 ?st .
+  ?st ps:P5794 ?igdb ; wikibase:rank ?rank .
+  FILTER(?rank != wikibase:DeprecatedRank)
+  FILTER NOT EXISTS { ?game p:P178 [] }
+}
